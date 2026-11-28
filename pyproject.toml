@@ -1,0 +1,78 @@
+[project]
+name = "vpl-cli"
+version = "0.1.0"
+description = "Check which Vancouver Public Library branches have a book on the shelf right now"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Aaryan Rampal" }]
+requires-python = ">=3.11"
+dependencies = []
+keywords = ["vancouver", "library", "vpl", "bibliocommons", "goodreads", "cli"]
+classifiers = [
+  "Environment :: Console",
+  "Intended Audience :: End Users/Desktop",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Utilities",
+]
+
+[project.urls]
+Homepage = "https://github.com/aaryan-rampal/vpl-cli"
+Issues = "https://github.com/aaryan-rampal/vpl-cli/issues"
+
+[project.scripts]
+vpl = "vpl.cli:main"
+
+[build-system]
+requires = ["uv-build>=0.11.12,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "vpl"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+  "COM812",
+  "CPY001",
+  "D203",
+  "D213",
+  "T201",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = [
+  "ANN001",
+  "ANN201",
+  "ARG005",
+  "ARG002",
+  "D",
+  "PLR2004",
+  "S101",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+filterwarnings = ["error"]
+
+[tool.ty.environment]
+python = "./.venv/bin/python"
+root = ["./src", "./tests"]
+
+[tool.ty.rules]
+import-not-found = "error"
+possibly-missing-attribute = "error"
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+    "ty==0.0.112",
+]
