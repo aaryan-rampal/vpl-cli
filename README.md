@@ -13,9 +13,22 @@ Piranesi — Susanna Clarke
 
 It reads VPL's public catalogue. It needs no library card or login, and it never places holds or changes anything. This is an unofficial tool, not made by or affiliated with the Vancouver Public Library.
 
+## Quick start
+
+```sh
+# 1. Install uv (skip if you have it). On Windows, see the uv install page linked below.
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# 2. Install the vpl command
+uv tool install git+https://github.com/aaryan-rampal/vpl-cli
+
+# 3. Check a book
+vpl check "Project Hail Mary" --author Weir --branch central
+```
+
 ## Install
 
-You need [uv](https://docs.astral.sh/uv/getting-started/installation/) (or [pipx](https://pipx.pypa.io/)). uv installs a suitable Python for you.
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/) (or [pipx](https://pipx.pypa.io/)). uv installs a suitable Python for you, so you don't need Python already installed.
 
 Run it once without installing:
 

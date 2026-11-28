@@ -19,6 +19,10 @@ logger = logging.getLogger(__name__)
 PROGRESS_EVERY = 10
 
 
+def _count(number: int, singular: str, plural: str | None = None) -> str:
+    return f"{number} {singular if number == 1 else plural or singular + 's'}"
+
+
 def _copy_line(copy: Copy) -> str:
     due = f" due {copy.due_date}" if copy.due_date else ""
     return f"    {copy.branch_name:<40} {copy.status:<12}{due}  [{copy.call_number}]"
@@ -46,7 +50,8 @@ def _print_report(report: Report) -> None:
         return
     for edition in report.editions:
         bib = edition.bib
-        print(f"  {bib.year or '?'} edition, {bib.holds} holds on {bib.total_copies} copies")
+        counts = f"{_count(bib.holds, 'hold')} on {_count(bib.total_copies, 'copy', 'copies')}"
+        print(f"  {bib.year or '?'} edition, {counts}")
         print(f"  {bib.url}")
         if not edition.copies:
             print("    no copies at the selected branches")
@@ -62,7 +67,7 @@ def cmd_search(args: argparse.Namespace) -> None:
         return
     for bib in bibs:
         authors = "; ".join(bib.authors)
-        counts = f"{bib.available_copies}/{bib.total_copies} on shelf, {bib.holds} holds"
+        counts = f"{bib.available_copies}/{bib.total_copies} on shelf, {_count(bib.holds, 'hold')}"
         print(f"{bib.bib_id}  {bib.title} — {authors} ({bib.year}, {bib.format}) {counts}")
 
 
