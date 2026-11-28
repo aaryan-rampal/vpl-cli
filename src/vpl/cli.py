@@ -104,24 +104,25 @@ def _summary_line(report: Report, pages: str) -> str:
 
 
 def cmd_goodreads(args: argparse.Namespace) -> None:
-    """Check every book on a Goodreads shelf and print one line per book."""
+    """Check every book on a Goodreads shelf, printing each book's line as it finishes.
+
+    With ``--json`` it prints one JSON object per line (JSON Lines), so results already
+    printed survive if a later request fails.
+    """
     books = read_shelf(args.csv, args.shelf)
     logger.info("Checking %d books from shelf %r in %s", len(books), args.shelf, args.csv)
     started = time.perf_counter()
-    reports = []
     for index, book in enumerate(books, start=1):
-        reports.append((check(book.title, book.author, args.branch, args.format or None), book))
+        report = check(book.title, book.author, args.branch, args.format or None)
+        if report.on_shelf or not args.on_shelf:
+            if args.json:
+                row = {**_report_json(report), "pages": book.pages}
+                print(json.dumps(row, default=asdict), flush=True)
+            else:
+                print(_summary_line(report, book.pages), flush=True)
         if index % PROGRESS_EVERY == 0:
             logger.info("Checked %d/%d books", index, len(books))
     logger.info("Checked %d books in %.1fs", len(books), time.perf_counter() - started)
-    if args.on_shelf:
-        reports = [(report, book) for report, book in reports if report.on_shelf]
-    if args.json:
-        rows = [{**_report_json(report), "pages": book.pages} for report, book in reports]
-        print(json.dumps(rows, indent=2, default=asdict))
-        return
-    for report, book in reports:
-        print(_summary_line(report, book.pages))
 
 
 def build_parser() -> argparse.ArgumentParser:

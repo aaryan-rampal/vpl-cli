@@ -2,6 +2,7 @@
 
 import json
 import logging
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -13,6 +14,10 @@ API_ROOT = "https://gateway.bibliocommons.com/v2/libraries/vpl/bibs"
 RECORD_URL = "https://vpl.bibliocommons.com/v2/record/{bib_id}"
 USER_AGENT = "vpl-cli/0.1 (+https://github.com/aaryan-rampal/vpl-cli)"
 TIMEOUT_SECONDS = 30
+REQUEST_INTERVAL_SECONDS = 1.0
+RETRY_STATUSES = frozenset({403, 429, 500, 502, 503, 504})
+RETRY_BACKOFF_SECONDS = (15, 60)
+_last_request = float("-inf")
 
 
 class CatalogueError(RuntimeError):
@@ -52,21 +57,55 @@ class Copy:
     call_number: str
 
 
-def _get_json(url: str) -> dict:
+def _wait_for_turn() -> None:
+    global _last_request  # noqa: PLW0603 - one process-wide request clock
+    delay = _last_request + REQUEST_INTERVAL_SECONDS - time.monotonic()
+    if delay > 0:
+        time.sleep(delay)
+    _last_request = time.monotonic()
+
+
+def _fetch(url: str) -> dict:
     request = urllib.request.Request(  # noqa: S310 - URL is always the https gateway
         url, headers={"Accept": "application/json", "User-Agent": USER_AGENT}
     )
+    _wait_for_turn()
     logger.debug("GET %s", url)
-    try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310
-            return json.load(response)
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
-        message = (
-            f"Could not read VPL catalogue at {url}: {error}. "
-            "Check your network connection, or open the URL in a browser to see if "
-            "the BiblioCommons gateway changed."
-        )
-        raise CatalogueError(message) from error
+    with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310
+        return json.load(response)
+
+
+def _get_json(url: str) -> dict:
+    for attempt, backoff in enumerate((*RETRY_BACKOFF_SECONDS, None), start=1):
+        try:
+            return _fetch(url)
+        except urllib.error.HTTPError as error:
+            if error.code not in RETRY_STATUSES:
+                message = f"VPL catalogue returned HTTP {error.code} for {url}."
+                raise CatalogueError(message) from error
+            if backoff is None:
+                message = (
+                    f"VPL catalogue kept returning HTTP {error.code} for {url}. "
+                    "It rate-limits clients that send many requests; wait 15 to 30 minutes "
+                    "and try again, or check fewer books at once."
+                )
+                raise CatalogueError(message) from error
+            logger.warning(
+                "HTTP %d from VPL catalogue (attempt %d); retrying in %ds",
+                error.code,
+                attempt,
+                backoff,
+            )
+            time.sleep(backoff)
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
+            message = (
+                f"Could not read VPL catalogue at {url}: {error}. "
+                "Check your network connection, or open the URL in a browser to see if "
+                "the BiblioCommons gateway changed."
+            )
+            raise CatalogueError(message) from error
+    message = f"Unreachable retry state for {url}"
+    raise AssertionError(message)
 
 
 def _parse_bib(bib_id: str, raw: dict) -> Bib:

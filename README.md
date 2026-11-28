@@ -68,7 +68,9 @@ vpl goodreads goodreads_library_export.csv -b dunbar
 vpl goodreads goodreads_library_export.csv --shelf books-i-own --on-shelf
 ```
 
-This prints one line per book: page count, hold queue, and either the branches where it's on the shelf, the next due date, or that the library doesn't have it. `--shelf` takes `to-read` (the default), `read`, `currently-reading`, or any custom shelf. `--on-shelf` hides books that aren't on a shelf right now. Expect about one second per book.
+This prints one line per book: page count, hold queue, and either the branches where it's on the shelf, the next due date, or that the library doesn't have it. `--shelf` takes `to-read` (the default), `read`, `currently-reading`, or any custom shelf. `--on-shelf` hides books that aren't on a shelf right now.
+
+Each line prints as soon as that book is checked. To be gentle on VPL's servers, the tool sends at most one request per second, which works out to 2 to 4 seconds per book (about 10 minutes for 200 books). VPL temporarily blocks clients that send too many requests. If that happens, the tool retries twice and then stops with a message; wait 15 to 30 minutes before running it again. With `--json`, `goodreads` prints one JSON object per line ([JSON Lines](https://jsonlines.org/)).
 
 ### Search the catalogue
 

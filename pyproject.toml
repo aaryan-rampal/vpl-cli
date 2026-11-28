@@ -49,11 +49,14 @@ ignore = [
 "tests/**/*.py" = [
   "ANN001",
   "ANN201",
+  "ANN202",
+  "ARG001",
   "ARG005",
   "ARG002",
   "D",
   "PLR2004",
   "S101",
+  "SLF001",
 ]
 
 [tool.pytest.ini_options]
