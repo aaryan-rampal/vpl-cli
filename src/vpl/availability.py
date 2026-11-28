@@ -72,6 +72,9 @@ def check(title: str, author: str | None, branches: list[str], fmt: str | None) 
     bibs = matching_bibs(client.search(query, fmt=fmt), title, author)
     editions = []
     for bib in bibs:
+        if bib.total_copies == 0:
+            editions.append(Edition(bib=bib, copies=()))
+            continue
         at_branches = [copy for copy in client.copies(bib.bib_id) if branch_matches(copy, branches)]
         editions.append(Edition(bib=bib, copies=tuple(at_branches)))
     return Report(title=title, author=author, editions=tuple(editions))

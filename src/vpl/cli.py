@@ -19,6 +19,10 @@ logger = logging.getLogger(__name__)
 PROGRESS_EVERY = 10
 
 
+def _count(number: int, singular: str, plural: str | None = None) -> str:
+    return f"{number} {singular if number == 1 else plural or singular + 's'}"
+
+
 def _copy_line(copy: Copy) -> str:
     due = f" due {copy.due_date}" if copy.due_date else ""
     return f"    {copy.branch_name:<40} {copy.status:<12}{due}  [{copy.call_number}]"
@@ -46,7 +50,8 @@ def _print_report(report: Report) -> None:
         return
     for edition in report.editions:
         bib = edition.bib
-        print(f"  {bib.year or '?'} edition, {bib.holds} holds on {bib.total_copies} copies")
+        counts = f"{_count(bib.holds, 'hold')} on {_count(bib.total_copies, 'copy', 'copies')}"
+        print(f"  {bib.year or '?'} edition, {counts}")
         print(f"  {bib.url}")
         if not edition.copies:
             print("    no copies at the selected branches")
@@ -62,7 +67,7 @@ def cmd_search(args: argparse.Namespace) -> None:
         return
     for bib in bibs:
         authors = "; ".join(bib.authors)
-        counts = f"{bib.available_copies}/{bib.total_copies} on shelf, {bib.holds} holds"
+        counts = f"{bib.available_copies}/{bib.total_copies} on shelf, {_count(bib.holds, 'hold')}"
         print(f"{bib.bib_id}  {bib.title} — {authors} ({bib.year}, {bib.format}) {counts}")
 
 
@@ -99,24 +104,25 @@ def _summary_line(report: Report, pages: str) -> str:
 
 
 def cmd_goodreads(args: argparse.Namespace) -> None:
-    """Check every book on a Goodreads shelf and print one line per book."""
+    """Check every book on a Goodreads shelf, printing each book's line as it finishes.
+
+    With ``--json`` it prints one JSON object per line (JSON Lines), so results already
+    printed survive if a later request fails.
+    """
     books = read_shelf(args.csv, args.shelf)
     logger.info("Checking %d books from shelf %r in %s", len(books), args.shelf, args.csv)
     started = time.perf_counter()
-    reports = []
     for index, book in enumerate(books, start=1):
-        reports.append((check(book.title, book.author, args.branch, args.format or None), book))
+        report = check(book.title, book.author, args.branch, args.format or None)
+        if report.on_shelf or not args.on_shelf:
+            if args.json:
+                row = {**_report_json(report), "pages": book.pages}
+                print(json.dumps(row, default=asdict), flush=True)
+            else:
+                print(_summary_line(report, book.pages), flush=True)
         if index % PROGRESS_EVERY == 0:
             logger.info("Checked %d/%d books", index, len(books))
     logger.info("Checked %d books in %.1fs", len(books), time.perf_counter() - started)
-    if args.on_shelf:
-        reports = [(report, book) for report, book in reports if report.on_shelf]
-    if args.json:
-        rows = [{**_report_json(report), "pages": book.pages} for report, book in reports]
-        print(json.dumps(rows, indent=2, default=asdict))
-        return
-    for report, book in reports:
-        print(_summary_line(report, book.pages))
 
 
 def build_parser() -> argparse.ArgumentParser:
